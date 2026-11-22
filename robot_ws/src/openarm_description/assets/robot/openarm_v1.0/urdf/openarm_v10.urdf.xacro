@@ -36,7 +36,7 @@ limitations under the License.
        Set left_arm:=false to build the bimanual skeleton (world + body) with the
        right arm only - used for single-arm bring-up / MoveIt. -->
   <xacro:arg name="left_arm" default="true" />
-  <xacro:arg name="right_arm" default="true" />
+  <xacro:arg name="right_arm" default="false" />
   <xacro:arg name="right_arm_base_xyz" default="0.0 -0.030 0.697" />
   <xacro:arg name="right_arm_base_rpy" default="1.5708 0 0" />
   <xacro:arg name="left_arm_base_xyz" default="0.0 0.030 0.697" />
@@ -106,14 +106,14 @@ limitations under the License.
   <!-- ========================= Hand-eye camera ========================= -->
   <!-- 只在 camera:=true 且双臂时挂载；默认不挂，保持 robot_description 不变。 -->
   <!-- 注意：xacro 会把 "true"/"false" 推断成布尔，所以不能写 camera == 'true' -->
-  <xacro:if value="${camera and bimanual_flag}">
+  <!-- <xacro:if value="${camera and bimanual_flag}">
     <xacro:openarm_hand_camera parent_link="openarm_right_hand"
                                camera_name="hand_camera"
                                xyz="0 0 0.12"
                                rpy="0 -1.5708 0"
                                hfov="1.0"
                                topic="/hand_camera/image"/>
-  </xacro:if>
+  </xacro:if> -->
 
   <!-- ========================= Gazebo (gz sim) ========================= -->
   <!-- Only injected when launched with sim:=gz. Default sim:=none keeps the

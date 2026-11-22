@@ -137,20 +137,6 @@ def launch_setup(context, *args, **kwargs):
         output="screen",
     )
 
-    # 手眼相机：gz sensor 发 /hand_camera/image，桥接到 ROS 供 rqt_image_view 看。
-    # 只在 camera:=true 时启动；gui:=false（无渲染）时不会有图像帧。
-    camera_bridge = Node(
-        package="ros_gz_bridge",
-        executable="parameter_bridge",
-        name="camera_bridge",
-        arguments=[
-            "/hand_camera/image@sensor_msgs/msg/Image[gz.msgs.Image",
-            "/hand_camera/camera_info@sensor_msgs/msg/CameraInfo[gz.msgs.CameraInfo",
-        ],
-        output="screen",
-        condition=IfCondition(LaunchConfiguration("camera")),
-    )
-
     gz_sim = IncludeLaunchDescription(
         PythonLaunchDescriptionSource(
             os.path.join(
@@ -210,7 +196,6 @@ def launch_setup(context, *args, **kwargs):
     return [
         robot_state_publisher,
         clock_bridge,
-        camera_bridge,
         gz_sim,
         spawn_robot,
         *event_handlers,

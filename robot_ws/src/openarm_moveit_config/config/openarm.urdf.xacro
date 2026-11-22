@@ -3,7 +3,7 @@
     <xacro:arg name="initial_positions_file" default="initial_positions.yaml" />
 
     <!-- Import openarm urdf file -->
-    <xacro:include filename="/home/leo/space-arm_ws/robot_ws/openarm_bimanual_control.urdf" />
+    <xacro:include filename="/home/leo/space-arm_ws/robot_ws/openarm_left_control.urdf" />
 
     <!-- Import control_xacro -->
     <xacro:include filename="openarm.ros2_control.xacro" />

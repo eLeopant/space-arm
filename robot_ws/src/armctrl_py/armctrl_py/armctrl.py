@@ -17,10 +17,11 @@ class CtrlNode(Node):
     def __init__(self):
         super().__init__("ctrl_node")
         self.get_logger().info("控制节点启动！")
-        
-        # 1. 创建发布者（发轨迹给 Gazebo 控制器）
-        # self.right_arm_publisher = self.create_publisher(JointTrajectory, "/right_arm_controller/joint_trajectory", 10)
-        self.right_arm_publisher = self.create_publisher(JointTrajectory, "/right_joint_trajectory_controller/joint_trajectory", 10)
+        # 1.
+        # 创建发布者（发轨迹给 Gazebo 控制器）
+        self.left_arm_publisher = self.create_publisher(JointTrajectory, "/left_arm_controller/joint_trajectory", 10)
+        # 发真机
+        # self.left_arm_publisher = self.create_publisher(JointTrajectory, "/left_joint_trajectory_controller/joint_trajectory", 10)
 
         # 2. 订阅当前关节状态（为 MoveIt 提供起点）
         self.latest_joint_state = None
@@ -76,7 +77,7 @@ class CtrlNode(Node):
         req = GetMotionPlan.Request()
         mpr = req.motion_plan_request
         
-        mpr.group_name = "openarm_right"
+        mpr.group_name = "openarm_left"
         mpr.num_planning_attempts = 10
         mpr.allowed_planning_time = 5.0
         # 速度加速度缩放 (注意：如果 yaml 中已经写了全局缩放，这里可以去掉，以免产生冲突)
@@ -99,7 +100,7 @@ class CtrlNode(Node):
         # 位置约束
         pos_con = PositionConstraint()
         pos_con.header = target_pose.header
-        pos_con.link_name = "openarm_right_link7" # 你的末端执行器 Link
+        pos_con.link_name = "openarm_left_link7" # 你的末端执行器 Link
         # 容差设为 1 厘米 (0.01m)
         box = SolidPrimitive(type=SolidPrimitive.BOX, dimensions=[0.01, 0.01, 0.01])
         pos_con.constraint_region.primitives.append(box)
@@ -110,7 +111,7 @@ class CtrlNode(Node):
         # 姿态约束
         ori_con = OrientationConstraint()
         ori_con.header = target_pose.header
-        ori_con.link_name = "openarm_right_link7"
+        ori_con.link_name = "openarm_left_link7"
         ori_con.orientation = target_pose.pose.orientation
         # 姿态容差设为 0.05 弧度 (约 3 度)
         ori_con.absolute_x_axis_tolerance = 0.05
@@ -153,7 +154,7 @@ class CtrlNode(Node):
         traj.header.stamp = self.get_clock().now().to_msg()
         
         # 一次性将整条平滑轨迹下发给 Gazebo
-        self.right_arm_publisher.publish(traj)
+        self.left_arm_publisher.publish(traj)
         self.get_logger().info("🚀 已成功下发轨迹给 Gazebo 控制器！\n")
 
 def main():

@@ -1,13 +1,13 @@
 moveit_setup_assistant_config:
   urdf:
     package: ""
-    relative_path: /home/leo/space-arm_ws/robot_ws/openarm_bimanual_control.urdf
+    relative_path: /home/leo/space-arm_ws/robot_ws/openarm_left_control.urdf
   srdf:
     relative_path: config/openarm.srdf
   package_settings:
     author_name: leop2d
-    author_email: 2189308659@qq.com
-    generated_timestamp: 1793764296
+    author_email: 2024212118@bupt.edu.cn
+    generated_timestamp: 1795318174
   control_xacro:
     command:
       - position
