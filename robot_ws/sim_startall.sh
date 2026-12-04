@@ -2,7 +2,7 @@
 # start_all.sh —— 一键启动 3 个节点
 
 # ===== 环境 =====
-source /opt/ros/humble/setup.bash
+source /opt/ros/jazzy/setup.bash
 source install/setup.bash      # 改成你的工作空间
 
 # ===== 记录所有子进程 PID，方便统一清理 =====
