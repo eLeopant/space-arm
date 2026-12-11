@@ -172,6 +172,20 @@ hardware_interface::CallbackReturn OpenArmHW::on_init(
   pos_commands_.resize(total_joints, 0.0);
   vel_commands_.resize(total_joints, 0.0);
   tau_commands_.resize(total_joints, 0.0);
+
+  // 刚度/阻尼命令的初值 = URDF 里读到的 kp/kd，默认行为与改造前一致。
+  // 想让它上电就软，发一条 stiffness=[0,...] 即可，不用改代码。
+  kp_commands_.assign(total_joints, 0.0);
+  kd_commands_.assign(total_joints, 0.0);
+  for (size_t i = 0; i < ARM_DOF; ++i) {
+    kp_commands_[i] = kp_[i];
+    kd_commands_[i] = kd_[i];
+  }
+  if (hand_) {
+    kp_commands_[ARM_DOF] = gripper_kp_;
+    kd_commands_[ARM_DOF] = gripper_kd_;
+  }
+
   pos_states_.resize(total_joints, 0.0);
   vel_states_.resize(total_joints, 0.0);
   tau_states_.resize(total_joints, 0.0);
@@ -230,6 +244,12 @@ OpenArmHW::export_command_interfaces() {
         &vel_commands_[i]));
     command_interfaces.emplace_back(hardware_interface::CommandInterface(
         joint_names_[i], hardware_interface::HW_IF_EFFORT, &tau_commands_[i]));
+    // 力矩模式的扩展口子：刚度/阻尼可运行时写。不加这两个接口，
+    // MIT 帧里的 kp/kd 就只能来自 URDF，控制器无法改动。
+    command_interfaces.emplace_back(hardware_interface::CommandInterface(
+        joint_names_[i], "stiffness", &kp_commands_[i]));
+    command_interfaces.emplace_back(hardware_interface::CommandInterface(
+        joint_names_[i], "damping", &kd_commands_[i]));
   }
 
   return command_interfaces;
@@ -306,7 +326,8 @@ hardware_interface::return_type OpenArmHW::write(
   std::vector<openarm::damiao_motor::MITParam> arm_params;
   for (size_t i = 0; i < ARM_DOF; ++i) {
     arm_params.push_back(
-        {kp_[i], kd_[i], pos_commands_[i], vel_commands_[i], tau_commands_[i]});
+        {kp_commands_[i], kd_commands_[i],
+         pos_commands_[i], vel_commands_[i], tau_commands_[i]});
   }
   openarm_->get_arm().mit_control_all(arm_params);
   // Control gripper if enabled
@@ -314,7 +335,8 @@ hardware_interface::return_type OpenArmHW::write(
     // TODO the true mappings are unimplemented.
     double motor_command = joint_to_motor_radians(pos_commands_[ARM_DOF]);
     openarm_->get_gripper().mit_control_all(
-        {{gripper_kp_, gripper_kd_, motor_command, 0.0, 0.0}});
+        {{kp_commands_[ARM_DOF], kd_commands_[ARM_DOF], motor_command, 0.0,
+          0.0}});
   }
   openarm_->recv_all(100);
   return hardware_interface::return_type::OK;
@@ -323,19 +345,17 @@ hardware_interface::return_type OpenArmHW::write(
 void OpenArmHW::return_to_zero() {
   RCLCPP_INFO(rclcpp::get_logger("OpenArmHW"), "Returning to zero position...");
 
-  openarm_->refresh_all();
-  // Return arm to zero with MIT control
-  std::vector<openarm::damiao_motor::MITParam> arm_params;
-  for (size_t i = 0; i < ARM_DOF; ++i) {
-    arm_params.push_back({kp_[i], kd_[i], 0.0, 0.0, 0.0});
-  }
-  openarm_->get_arm().mit_control_all(arm_params);
+  // 只读一次当前位姿，作为斜坡起点。
+  // （原来这里会先发一帧 kp·(0-q) 的"硬零位"，等于在 1 ms 内打满力矩；
+  //   斜坡本身已经是从实测位姿插值过去的，这一帧既多余又危险，已去掉。）
+  if(kp_commands_[0] <= 0.0){
+    RCLCPP_INFO(rclcpp::get_logger("OpenArmHW"), 
+      "stiffness is 0, skip return_to_zero (arm will stay where it is)");
+      
+    return;
 
-  // Return gripper to zero if enabled
-  if (hand_) {
-    openarm_->get_gripper().mit_control_all(
-        {{gripper_kp_, gripper_kd_, GRIPPER_JOINT_0_POSITION, 0.0, 0.0}});
   }
+  openarm_->refresh_all();
   std::this_thread::sleep_for(std::chrono::microseconds(1000));
   openarm_->recv_all();
   const auto& arm_motors = openarm_->get_arm().get_motors();
@@ -354,13 +374,15 @@ void OpenArmHW::return_to_zero() {
     std::vector<openarm::damiao_motor::MITParam> arm_params;
     for (size_t i = 0; i < ARM_DOF; ++i) {
       double target = start_pos[i] + t * (ZERO_POSITION[i] - start_pos[i]);
-      arm_params.push_back({kp_[i], kd_[i], target, 0.0, 0.0});
+      arm_params.push_back(
+          {kp_commands_[i], kd_commands_[i], target, 0.0, 0.0});
     }
     openarm_->get_arm().mit_control_all(arm_params);
 
     if (hand_) {
       openarm_->get_gripper().mit_control_all(
-          {{GRIPPER_KP, GRIPPER_KD, GRIPPER_JOINT_0_POSITION, 0.0, 0.0}});
+          {{kp_commands_[ARM_DOF], kd_commands_[ARM_DOF],
+            GRIPPER_JOINT_0_POSITION, 0.0, 0.0}});
     }
 
     openarm_->recv_all();

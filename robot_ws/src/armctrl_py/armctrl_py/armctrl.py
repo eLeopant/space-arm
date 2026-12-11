@@ -14,16 +14,22 @@ from geometry_msgs.msg import PoseStamped
 from shape_msgs.msg import SolidPrimitive
 
 class CtrlNode(Node):
+
     def __init__(self):
         super().__init__("ctrl_node")
         self.get_logger().info("控制节点启动！")
-        # 1.
+        
         # 轨迹下发话题：真机是 /left_joint_trajectory_controller/joint_trajectory，
         # Gazebo 是 /left_arm_controller/joint_trajectory，可用参数切换。
         self.declare_parameter(
-            "trajectory_topic", "/left_joint_trajectory_controller/joint_trajectory"
+            "real_trajectory_topic", "/left_joint_trajectory_controller/joint_trajectory"
+
         )
-        self.trajectory_topic = self.get_parameter("trajectory_topic").value
+        self.declare_parameter(
+            "sim_trajectory_topic", "/left_arm_controller/joint_trajectory"
+        )
+        # 1. 使用real, 控制电机 可以转成 gz仿真
+        self.trajectory_topic = self.get_parameter("real_trajectory_topic").value
         self.left_arm_publisher = self.create_publisher(
             JointTrajectory, self.trajectory_topic, 10
         )
@@ -40,7 +46,7 @@ class CtrlNode(Node):
             pass
         self.get_logger().info("MoveIt 服务已连接！")
         
-        # 订阅者监听posestamped话题，有关于位置姿态指令的消息就会回调来做ik并输出关节角度给底层
+        # 4. 订阅者监听posestamped话题，接收末端位姿
         self.target_sub = self.create_subscription(
             PoseStamped,"/target_pose", self.target_pose_callback, 10
         )
@@ -61,13 +67,6 @@ class CtrlNode(Node):
         
         self.isplanning = True
         self.get_logger().info("\n--- 开始请求 MoveIt 规划 ---")
-
-        # ==========================================
-        # 目标输入区 (这里输入你的 XYZ 和 Roll Pitch Yaw)
-        # ==========================================
-        target_x = 0.2
-        target_y = -0.1
-        target_z = 0.4
         
         # 注意：这里填的是弧度！
         roll = 0.0           
@@ -144,7 +143,7 @@ class CtrlNode(Node):
         # 检查错误码 (1 表示 SUCCESS)
         if response.motion_plan_response.error_code.val != 1:
             self.get_logger().error(f"❌ 规划失败，错误码: {response.motion_plan_response.error_code.val}")
-            self.get_logger().error("可能原因: 目标超出臂展、发生碰撞、或姿态无法实现。")
+            self.get_logger().error("可能原因: 目标超出臂展、发生碰撞、或姿态无法实现,也可能是movit里面的关于加速度、力矩、速度的yaml没写, 导致没法计算")
             return
 
         # 提取轨迹

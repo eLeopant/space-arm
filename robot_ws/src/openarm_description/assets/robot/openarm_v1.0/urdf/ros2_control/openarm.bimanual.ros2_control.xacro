@@ -33,11 +33,19 @@ limitations under the License.
     <!-- Shared joint description for the arm joints.
          NOTE: this macro must live OUTSIDE the <ros2_control> blocks, otherwise
          it disappears when one arm is disabled via left_arm/right_arm. -->
-    <xacro:macro name="configure_joint" params="joint_name initial_position">
+    <xacro:macro name="configure_joint"
+                 params="joint_name initial_position extra_interfaces:=${str(use_fake_hardware).lower() != 'true' and sim != 'gz'}">
       <joint name="${joint_name}">
         <command_interface name="position"/>
         <command_interface name="velocity"/>
         <command_interface name="effort"/>
+        <!-- 力矩模式扩展：MIT 帧里的 kp/kd 可由 stiffness/damping 控制器在运行时改写。
+             只有真机的 openarm_hardware/OpenArmHW 导出这两个接口；
+             mock_components 和 gz_ros2_control 不认它们，所以那两个路径不加。 -->
+        <xacro:if value="${extra_interfaces}">
+          <command_interface name="stiffness"/>
+          <command_interface name="damping"/>
+        </xacro:if>
 
         <state_interface name="position">
           <param name="initial_value">${initial_position}</param>

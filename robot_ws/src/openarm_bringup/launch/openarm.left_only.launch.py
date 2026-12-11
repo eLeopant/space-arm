@@ -202,7 +202,7 @@ def generate_launch_description():
         ),
         DeclareLaunchArgument(
             "controllers_file",
-            default_value="openarm_bimanual_controllers.yaml",
+            default_value="openarm_left_controllers.yaml",
             description="Controllers file (the left_* controllers are reused).",
         ),
         DeclareLaunchArgument(

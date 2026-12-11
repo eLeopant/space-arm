@@ -137,6 +137,10 @@ class OpenArmHW : public hardware_interface::SystemInterface {
   std::vector<double> pos_commands_;
   std::vector<double> vel_commands_;
   std::vector<double> tau_commands_;
+  // MIT 刚度/阻尼：默认取 URDF 里的 kp/kd，行为与改造前完全一致；
+  // 导出成命令接口后，可由 stiffness/damping 控制器在运行时改写。
+  std::vector<double> kp_commands_;
+  std::vector<double> kd_commands_;
   std::vector<double> pos_states_;
   std::vector<double> vel_states_;
   std::vector<double> tau_states_;
