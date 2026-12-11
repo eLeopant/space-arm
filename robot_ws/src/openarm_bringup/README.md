@@ -19,6 +19,17 @@ ros2 launch openarm_bringup openarm.bimanual.launch.py arm_type:=v10 use_fake_ha
 ## Launch Files
 
 - `openarm.bimanual.launch.py` - Dual arm configuration
+- `openarm.left_only.launch.py` - Single left arm (body + left arm only). Only v1.0 descriptions implement the `left_arm` / `right_arm` switches.
+
+### Real robot (left arm on can1)
+
+```bash
+ros2 launch openarm_bringup openarm.left_only.launch.py \
+  arm_type:=v10 use_fake_hardware:=false left_can_interface:=can1
+```
+
+> The `left_can_interface` argument defaults to `can0`; the real setup uses
+> `can1` (`can0` is DOWN when the right arm is not connected).
 
 ## Key Parameters
 

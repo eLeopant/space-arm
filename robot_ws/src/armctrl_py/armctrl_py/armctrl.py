@@ -18,10 +18,16 @@ class CtrlNode(Node):
         super().__init__("ctrl_node")
         self.get_logger().info("控制节点启动！")
         # 1.
-        # 创建发布者（发轨迹给 Gazebo 控制器）
-        self.left_arm_publisher = self.create_publisher(JointTrajectory, "/left_arm_controller/joint_trajectory", 10)
-        # 发真机
-        # self.left_arm_publisher = self.create_publisher(JointTrajectory, "/left_joint_trajectory_controller/joint_trajectory", 10)
+        # 轨迹下发话题：真机是 /left_joint_trajectory_controller/joint_trajectory，
+        # Gazebo 是 /left_arm_controller/joint_trajectory，可用参数切换。
+        self.declare_parameter(
+            "trajectory_topic", "/left_joint_trajectory_controller/joint_trajectory"
+        )
+        self.trajectory_topic = self.get_parameter("trajectory_topic").value
+        self.left_arm_publisher = self.create_publisher(
+            JointTrajectory, self.trajectory_topic, 10
+        )
+        self.get_logger().info(f"轨迹下发话题: {self.trajectory_topic}")
 
         # 2. 订阅当前关节状态（为 MoveIt 提供起点）
         self.latest_joint_state = None
@@ -155,7 +161,7 @@ class CtrlNode(Node):
         
         # 一次性将整条平滑轨迹下发给 Gazebo
         self.left_arm_publisher.publish(traj)
-        self.get_logger().info("🚀 已成功下发轨迹给 Gazebo 控制器！\n")
+        self.get_logger().info(f"🚀 已成功下发轨迹到 {self.trajectory_topic}！\n")
 
 def main():
     rclpy.init(args=None)
