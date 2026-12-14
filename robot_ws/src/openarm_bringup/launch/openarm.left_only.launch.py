@@ -1,26 +1,3 @@
-# Copyleft 2025 Enactic, Inc.
-#
-# Licensed under the Apache License, Version 2.0 (the "License");
-# you may not use this file except in compliance with the License.
-# You may obtain a copy of the License at
-#
-#     http://www.apache.org/licenses/LICENSE-2.0
-#
-# Unless required by applicable law or agreed to in writing, software
-# distributed under the License is distributed on an "AS IS" BASIS,
-# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-# See the License for the specific language governing permissions and
-# limitations under the License.
-
-"""Bring-up for a single (left) arm built on the bimanual skeleton.
-
-The robot description is generated with bimanual:=true / left_arm:=false, so the
-model keeps the ``world`` link and the body and only the left arm
-(``openarm_left_*``) plus its ``openarm_left_hardware_interface`` component is
-instantiated. Only the v1.0 description files implement the left_arm/left_arm
-switches.
-"""
-
 import os
 import xacro
 
@@ -28,6 +5,7 @@ from ament_index_python.packages import get_package_share_directory
 
 from launch import LaunchDescription, LaunchContext
 from launch.actions import DeclareLaunchArgument, TimerAction, OpaqueFunction
+from launch.conditions import UnlessCondition
 from launch.substitutions import LaunchConfiguration, PathJoinSubstitution
 from launch_ros.actions import Node
 from launch_ros.substitutions import FindPackageShare
@@ -246,6 +224,38 @@ def generate_launch_description():
         args=[robot_controller]
     )
 
+    # MIT 系数/力矩控制器：只加载、不激活，等回零结束、臂自然垂下后再用
+    # `ros2 control switch_controllers --activate ...` 手动切换。
+    # 真机 OpenArmHW 才导出 stiffness/damping/effort；mock/gz 不导出，
+    # 所以用 UnlessCondition 在 use_fake_hardware:=true 时跳过，避免 spawner
+    # 报 "command interface ... is not available"。
+    extra_controller_names = [
+        "left_stiffness_controller",
+        "left_damping_controller",
+        "left_forward_effort_controller",
+    ]
+    extra_spawner_actions = [
+        TimerAction(
+            # 串行加载：controller_manager 在 load/activate 期间会锁资源，
+            # 并发 spawner 会超时（与上面 arm_controller 的注释同理）。
+            period=5.0 + i,
+            actions=[
+                Node(
+                    package="controller_manager",
+                    executable="spawner",
+                    arguments=[
+                        name,
+                        "--controller-manager", "/controller_manager",
+                        "--inactive",
+                    ],
+                    output="screen",
+                    condition=UnlessCondition(use_fake_hardware),
+                )
+            ],
+        )
+        for i, name in enumerate(extra_controller_names)
+    ]
+
     return LaunchDescription(
         declared_arguments + [
             robot_nodes_spawner_func,
@@ -253,5 +263,6 @@ def generate_launch_description():
             # while (un)loading a controller, so concurrent spawners time out.
             TimerAction(period=2.0, actions=[joint_state_broadcaster_spawner_func]),
             TimerAction(period=4.0, actions=[arm_controller_spawner_func]),
+            *extra_spawner_actions,
         ]
     )
