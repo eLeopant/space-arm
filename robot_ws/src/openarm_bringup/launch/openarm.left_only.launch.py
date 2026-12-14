@@ -246,7 +246,7 @@ def generate_launch_description():
                     arguments=[
                         name,
                         "--controller-manager", "/controller_manager",
-                        "--inactive",
+                        "--active",
                     ],
                     output="screen",
                     condition=UnlessCondition(use_fake_hardware),
